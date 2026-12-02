@@ -1,0 +1,59 @@
+name: Refresh profile cards
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * *'
+  push:
+    paths:
+      - '.github/workflows/profile-cards.yml'
+permissions:
+  contents: write
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate SVG cards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p assets
+          python3 - <<'PY'
+          import json, os, urllib.request, html, collections
+          q="""query {user(login:"SabinaLucy"){repositories(first:100,ownerAffiliations:OWNER,privacy:PUBLIC,isFork:false){totalCount nodes{stargazerCount languages(first:30,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}} contributionsCollection{totalCommitContributions totalPullRequestContributions contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}"""
+          req=urllib.request.Request('https://api.github.com/graphql',data=json.dumps({'query':q}).encode(),headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Content-Type':'application/json','User-Agent':'profile-cards'})
+          with urllib.request.urlopen(req) as r: d=json.load(r)
+          if d.get('errors'): raise RuntimeError(d['errors'])
+          u=d['data']['user']; c=u['contributionsCollection']; repos=u['repositories']; nodes=repos['nodes']
+          purple='#a78bfa'
+          def t(x,y,s,size=14,color='#c9d1d9'):
+              return f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}">{html.escape(str(s))}</text>'
+          def save(name,w,h,body):
+              with open('assets/'+name+'.svg','w') as f: f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="12" fill="#0d1117" stroke="#30363d"/><g font-family="Verdana,sans-serif">{body}</g></svg>')
+          rows=[('Public repository stars',sum(n['stargazerCount'] for n in nodes)),('Commits (past year)',c['totalCommitContributions']),('Pull requests (past year)',c['totalPullRequestContributions']),('Public original repositories',repos['totalCount'])]
+          save('stats',420,190,t(20,30,'GitHub Statistics',18,purple)+''.join(t(20,65+i*32,k)+t(335,65+i*32,v,14,purple) for i,(k,v) in enumerate(rows)))
+          counts=collections.Counter(); colors={}
+          for n in nodes:
+              for e in n['languages']['edges']:
+                  k=e['node']['name']; counts[k]+=e['size']; colors[k]=e['node']['color'] or purple
+          top=counts.most_common(5); total=sum(counts.values()); body=t(20,30,'Top Languages',18,purple); x=20
+          for k,v in top:
+              w=380*v/max(total,1); body+=f'<rect x="{x}" y="48" width="{w}" height="9" fill="{colors[k]}"/>'; x+=w
+          for i,(k,v) in enumerate(top):
+              y=82+i*23; body+=f'<circle cx="25" cy="{y-4}" r="4" fill="{colors[k]}"/>'+t(38,y,k,12)+t(335,y,f'{100*v/max(total,1):.1f}%',12)
+          save('languages',420,190,body)
+          weeks=c['contributionCalendar']['weeks']; vals=[sum(d['contributionCount'] for d in w['contributionDays']) for w in weeks]; maximum=max(vals+[1]); pts=[(35+i*790/max(len(vals)-1,1),150-100*v/maximum) for i,v in enumerate(vals)]
+          body=t(20,30,'Contribution Activity · Past Year',18,purple)
+          for y in [50,75,100,125,150]: body+=f'<path d="M35 {y} H825" stroke="#30363d" stroke-dasharray="3 4"/>'
+          if pts:
+              line=' '.join(f'{x:.1f},{y:.1f}' for x,y in pts); body+=f'<polygon points="35,150 {line} 825,150" fill="#8b5cf6" opacity=".18"/><polyline points="{line}" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linejoin="round"/>'
+          body+=t(35,177,weeks[0]['contributionDays'][0]['date'] if weeks else '',11)+t(650,177,str(c['contributionCalendar']['totalContributions'])+' contributions',12,purple)
+          save('activity',860,195,body)
+          PY
+      - name: Commit cards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/stats.svg assets/languages.svg assets/activity.svg
+          git diff --cached --quiet || git commit -m "Refresh profile cards"
+          git push
