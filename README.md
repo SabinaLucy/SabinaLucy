@@ -180,15 +180,12 @@ An intelligent campus building recognition application combining computer vision
 
 <div align="center">
 
-<img src="https://github-readme-stats.vercel.app/api?username=SabinaLucy&show_icons=true&theme=tokyonight&hide_border=true&rank_icon=github" height="165" alt="GitHub statistics" />
+<img src="./assets/stats.svg" width="48%" alt="GitHub statistics" />
+<img src="./assets/languages.svg" width="48%" alt="Top programming languages" />
 
-<img src="https://github-readme-stats.vercel.app/api/top-langs/?username=SabinaLucy&layout=compact&theme=tokyonight&hide_border=true" height="165" alt="Most used languages" />
+<br>
 
-<br><br>
-
-### Contribution Activity
-
-<img src="https://github-readme-activity-graph.vercel.app/graph?username=SabinaLucy&bg_color=0D1117&color=A78BFA&line=8B5CF6&point=DB2777&area=true&area_color=8B5CF6&hide_border=true" width="95%" alt="GitHub contribution activity graph" />
+<img src="./assets/activity.svg" width="97%" alt="GitHub contribution activity" />
 
 </div>
 
